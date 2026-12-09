@@ -9,6 +9,11 @@ contract UrbanMoveTaxiBooking {
         Cancelled
     }
 
+    struct DriverProfile {
+    bool isVerified;
+    string spsvLicenseId;
+}
+
     struct Booking {
         uint256 id;
         address payable passenger;
@@ -17,8 +22,11 @@ contract UrbanMoveTaxiBooking {
         BookingStatus status;
     }
 
+
     uint256 public bookingCounter;
     mapping(uint256 => Booking) public bookings;
+    address public operator;
+    mapping(address => DriverProfile) public verifiedDrivers;
 
     event BookingCreated(
         uint256 indexed bookingId,
