@@ -46,6 +46,9 @@ contract UrbanMoveTaxiBooking {
         uint256 refundedAmount
     );
 
+    event DriverVerified(address indexed driver, string spsvLicenseId);
+    event DriverRevoked(address indexed driver);
+
     modifier bookingExists(uint256 _bookingId) {
         require(_bookingId > 0 && _bookingId <= bookingCounter, "Booking does not exist");
         _;
@@ -61,8 +64,39 @@ contract UrbanMoveTaxiBooking {
         _;
     }
 
+    modifier onlyOperator() {
+        require(msg.sender == operator, "Only UrbanMove operator allowed");
+        _;
+    }
+
+    constructor() {
+        operator = msg.sender;
+    }
+
+    function registerVerifiedDriver(address _driver, string calldata _spsvLicenseId)
+        external
+        onlyOperator
+    {
+        require(_driver != address(0), "Invalid driver address");
+        require(bytes(_spsvLicenseId).length > 0, "License ID required");
+
+        verifiedDrivers[_driver] = DriverProfile({
+            isVerified: true,
+            spsvLicenseId: _spsvLicenseId
+        });
+
+        emit DriverVerified(_driver, _spsvLicenseId);
+    }
+
+    function revokeDriver(address _driver) external onlyOperator {
+        require(verifiedDrivers[_driver].isVerified, "Driver is not verified");
+        verifiedDrivers[_driver].isVerified = false;
+        emit DriverRevoked(_driver);
+    }
+
     function createBooking(address payable _driver) external payable returns (uint256) {
         require(_driver != address(0), "Invalid driver address");
+        require(verifiedDrivers[_driver].isVerified, "Driver is not verified by UrbanMove");
         require(_driver != msg.sender, "Passenger and driver cannot be the same");
         require(msg.value > 0, "Fare must be greater than zero");
 
@@ -88,7 +122,7 @@ contract UrbanMoveTaxiBooking {
     {
         Booking storage b = bookings[_bookingId];
         require(b.status == BookingStatus.Created, "Booking not in Created state");
-
+        require(verifiedDrivers[msg.sender].isVerified, "Driver verification revoked");
         b.status = BookingStatus.Accepted;
         emit BookingAccepted(_bookingId, msg.sender);
     }
